@@ -8,6 +8,7 @@ const PACK_EN = {
     quiz: { n: "Quiz", d: "Over 1,000 questions in 61 categories.", how: "4 answers, the faster you answer, the more points you get." },
     mix: { n: "Party mix", d: "A different mini-game every round.", how: "Quiz, true or false, emojis, reflexes, votes… all mixed at random." },
     dessin: { n: "Draw & Guess", d: "One player draws, the others guess.", how: "The drawer picks one of 3 words. Guess it as fast as you can by typing your guesses." },
+    imposteur: { n: "Impostor", d: "One player doesn't know the secret word.", how: "Give each other a clue, then vote to expose the bluffing player." },
     blagues: { n: "Funniest Answer", d: "A silly question, everyone answers.", how: "Write the funniest answer, then vote for your favorite. Every vote you get earns points." },
     vf: { n: "True or False", d: "One statement, two buttons.", how: "True or false? Answer fast to score big." },
     emoji: { n: "Guess the Emoji", d: "Movies, shows and games hidden in emojis.", how: "Find the title hiding behind the emojis." },

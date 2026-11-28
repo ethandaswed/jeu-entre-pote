@@ -8,6 +8,7 @@ const MODES = {
   quiz:    { n: "Quiz",              i: "🧠", c: ["#8b5cf6", "#ff3d8b"], d: "Plus de 1000 questions dans 61 catégories au choix.", how: "4 réponses, plus tu réponds vite, plus tu gagnes de points." },
   mix:     { n: "Soirée mix",        i: "🎉", c: ["#ff3d8b", "#ffbe0b"], d: "Un mini-jeu différent à chaque manche.", how: "Quiz, vrai ou faux, emojis, réflexes, votes… tout s'enchaîne au hasard." },
   dessin:  { n: "Dessine et devine", i: "🖌️", c: ["#f97316", "#ec4899"], d: "Un joueur dessine, les autres devinent.", how: "Le dessinateur choisit un mot parmi 3. Trouve-le le plus vite possible en tapant tes propositions." },
+  imposteur: { n: "Imposteur",       i: "🕵️", c: ["#ef4444", "#7f1d1d"], d: "Un joueur ne connaît pas le mot secret.", how: "Donnez chacun un indice, puis votez pour démasquer celui qui bluffait." },
   blagues: { n: "Réponse la plus drôle", i: "😂", c: ["#facc15", "#a855f7"], d: "Une question décalée, tout le monde répond.", how: "Écris la réponse la plus drôle, puis vote pour ta préférée. Chaque vote reçu rapporte des points." },
   vf:      { n: "Vrai ou Faux",      i: "✅", c: ["#06d6a0", "#ff4d6d"], d: "Une affirmation, deux boutons.", how: "Vrai ou faux ? Réponds vite pour marquer un max de points." },
   emoji:   { n: "Devine l'emoji",    i: "😜", c: ["#ffbe0b", "#fb5607"], d: "Films, séries et jeux cachés derrière des emojis.", how: "Trouve l'œuvre qui se cache derrière les emojis." },
@@ -24,7 +25,7 @@ const MODES = {
   anagramme: { n: "Mot mélangé",     i: "🔤", c: ["#10b981", "#6366f1"], d: "Les lettres sont mélangées, retrouve le mot.", how: "Choisis le bon mot parmi 4. Le plus rapide gagne le plus de points." },
   couleur: { n: "Couleur piège",     i: "🎨", c: ["#ff4d6d", "#22d3ee"], d: "Le mot dit une couleur, l'encre en montre une autre.", how: "Clique sur la couleur de l'ENCRE, pas sur le mot écrit !" }
 };
-const MODE_ORDER = ["quiz", "mix", "dessin", "blagues", "drapeau", "memoire", "compte", "anagramme", "vf", "emoji", "aov", "tp", "qps", "jnj", "estim", "reflexe", "calcul", "couleur"];
+const MODE_ORDER = ["quiz", "mix", "dessin", "imposteur", "blagues", "drapeau", "memoire", "compte", "anagramme", "vf", "emoji", "aov", "tp", "qps", "jnj", "estim", "reflexe", "calcul", "couleur"];
 /* modes qui peuvent tomber pendant une Soirée mix */
 const MIX_POOL = ["quiz", "vf", "emoji", "drapeau", "memoire", "compte", "anagramme", "tp", "qps", "jnj", "estim", "reflexe", "calcul", "couleur"];
 

@@ -386,8 +386,7 @@ function makeRound(mode) {
     }
     case "anagramme": {
       const sw = ANA_IDX[deckIdx("ana", ANA_IDX.length)];
-      const o = shuffle([sw, ...shuffle(ANA_IDX.filter(i => i !== sw)).slice(0, 3)]);
-      return { ...R, kind: "choice", src: "ana", sw, o, n: 4, a: o.indexOf(sw), seed: rand(1, 1e9) };
+      return { ...R, kind: "word", src: "ana", sw, seed: rand(1, 1e9) };
     }
     case "blagues": return { ...R, kind: "joke", src: "joke", pi: deckIdx("prompts", PROMPTS.length), step: "write", answers: {}, order: [], votes: {} };
   }
@@ -490,6 +489,7 @@ function onTimer() {
 function startGame() {
   if (!L || (L.phase !== "lobby" && L.phase !== "end")) return;
   if (L.mode === "quiz" && !L.themes.length) return toast(tr("needCat"));
+  if (["dessin", "imposteur", "blagues", "qps"].includes(L.mode) && L.players.size < 3) return toast(tr("needPlayers"));
   L.decks = {}; L.history = []; L.turn = Math.floor(Math.random() * L.players.size);
   L.quizQueue = L.mode === "quiz" || L.mode === "mix" ? buildQuizQueue(L.themes.length ? L.themes : THEME_KEYS, L.nbQ) : [];
   L.qIndex = 0; L.gameNo++;
@@ -556,6 +556,10 @@ function hostText(id, msg) {
   if (!p) return;
   const clean = String(msg.text || "").replace(/\s+/g, " ").trim().slice(0, msg.kind === "joke" ? 80 : 40);
   if (!clean) return;
+  if (msg.kind === "ana" && R.kind === "word" && R.src === "ana" && p.answer == null) {
+    p.answer = { c: clean, left: Math.max(0, L.phaseEnd - Date.now()) };
+    return afterAction();
+  }
   if (msg.kind === "clue" && R.kind === "spy" && R.step === "clue" && R.clues[id] == null) { R.clues[id] = clean; return afterAction(); }
   if (msg.kind === "joke" && R.kind === "joke" && R.step === "write" && R.answers[id] == null) { R.answers[id] = clean; return afterAction(); }
   if (msg.kind === "guess" && R.kind === "draw" && R.w != null && id !== R.pid && R.found[id] == null) {
@@ -625,6 +629,13 @@ function reveal() {
       const ok = !!p.answer && p.answer.c === R.a;
       let pts = 0;
       if (ok) { p.streak++; pts = 500 + Math.round(500 * p.answer.left / dur) + Math.min(300, (p.streak - 1) * 100); } else p.streak = 0;
+      res.set(p.id, { pts, ok, val: p.answer ? p.answer.c : null });
+    }
+  } else if (R.kind === "word") {
+    for (const p of ps) {
+      const ok = !!p.answer && guessMatches(p.answer.c, R.sw);
+      let pts = 0;
+      if (ok) { p.streak++; pts = 700 + Math.round(300 * p.answer.left / dur) + Math.min(300, (p.streak - 1) * 100); } else p.streak = 0;
       res.set(p.id, { pts, ok, val: p.answer ? p.answer.c : null });
     }
   } else if (R.kind === "vote") {
@@ -897,7 +908,7 @@ function qv(q) {
       if (previewing()) { const g = q.grid; v.t = Array.from({ length: Math.ceil(g.length / 6) }, (_, r) => g.slice(r * 6, r * 6 + 6).join(" ")).join("\n"); v.style = "countgrid"; v.sub = tr("countLook", { e: q.e }); }
       else v.t = tr("countQ", { e: q.e });
       break;
-    case "ana": v.t = scramble(WORDS[q.sw][LANG_IDX[LANG]], q.seed); v.style = "ana"; v.sub = tr("anaSub"); v.o = q.o.map(wordL); break;
+    case "ana": v.t = scramble(WORDS[q.sw][LANG_IDX[LANG]], q.seed); v.style = "ana"; v.sub = tr("anaSub"); v.o = []; break;
   }
   return v;
 }
@@ -1012,6 +1023,8 @@ $("startBtn").onclick = () => { if (isHost()) { audio(); startGame(); } };
 
 function renderLobby() {
   const host = isHost(), m = modeT(state.mode), usesCats = state.mode === "quiz" || state.mode === "mix";
+  const needsThree = ["dessin", "imposteur", "blagues", "qps"].includes(state.mode);
+  const tooFewPlayers = needsThree && state.players.length < 3;
   $("lobbyCode").textContent = state.code;
   $("nbPlayers").textContent = state.players.length;
   if (state.players.length > lastPlayerCount && lastPlayerCount && !host) sfx.join();
@@ -1020,7 +1033,7 @@ function renderLobby() {
 
   for (const b of $("modes").children) { b.setAttribute("aria-pressed", b.dataset.m === state.mode); b.disabled = !host; }
   $("modePill").textContent = `${MODES[state.mode].i} ${m.n}`; $("modePill").setAttribute("style", modeVars(state.mode));
-  const few = ["dessin", "blagues", "qps"].includes(state.mode) && state.players.length < 3 ? `<p class="hint">${esc(tr("needPlayers"))}</p>` : "";
+  const few = tooFewPlayers ? `<p class="hint">${esc(tr("needPlayers"))}</p>` : "";
   $("modeInfo").innerHTML = `<b>${MODES[state.mode].i} ${esc(m.n)}</b><p>${esc(m.d)} ${esc(m.how)}</p>${few}${host ? "" : `<p>${esc(tr("hostPicks"))}</p>`}`;
 
   for (const id of ["nbQ", "dur"]) for (const b of $(id).children) { b.setAttribute("role", "radio"); b.setAttribute("aria-checked", +b.dataset.v === state[id]); b.disabled = !host; }
@@ -1039,8 +1052,9 @@ function renderLobby() {
   }
   $("startBtn").hidden = !host; $("waitHost").hidden = host;
   const n = state.themes.length;
-  $("startBtn").disabled = state.mode === "quiz" && !n;
-  $("startHint").textContent = state.mode === "quiz" && !n ? tr("needCat")
+  $("startBtn").disabled = (state.mode === "quiz" && !n) || tooFewPlayers;
+  $("startHint").textContent = tooFewPlayers ? tr("needPlayers")
+    : state.mode === "quiz" && !n ? tr("needCat")
     : `${MODES[state.mode].i} ${m.n} · ${tr("roundsN", { n: state.nbQ })}` + (state.mode === "quiz" ? ` · ${tr("catsN", { n })}` : "");
 }
 
@@ -1165,10 +1179,14 @@ $("answers").onclick = e => {
 };
 
 function renderNumber(q, v, reveal) {
-  const show = q.kind === "number" && !reveal && !previewing();
+  const show = (q.kind === "number" || q.src === "ana") && !reveal && !previewing();
   $("numBox").hidden = !show;
   if (!show) return;
-  $("numUnit").textContent = v.unit || "";
+  const isWord = q.src === "ana";
+  $("numInput").type = isWord ? "text" : "number";
+  $("numInput").inputMode = isWord ? "text" : "decimal";
+  $("numInput").placeholder = tr(isWord ? "wordPh" : "numPh");
+  $("numUnit").textContent = isWord ? "" : v.unit || "";
   const sent = numSent !== null;
   $("numInput").disabled = sent; $("numSend").disabled = sent;
   $("numSend").textContent = tr(sent ? "sent" : "send");
@@ -1176,6 +1194,14 @@ function renderNumber(q, v, reveal) {
 $("numBox").addEventListener("submit", e => {
   e.preventDefault();
   if (!state || state.phase !== "question" || numSent !== null) return;
+  if (state.question.src === "ana") {
+    const word = $("numInput").value.trim();
+    if (!word) return toast(tr("wordRequired"));
+    numSent = word; sfx.answer(); vibrate(25);
+    act({ type: "text", kind: "ana", text: word });
+    renderGame();
+    return;
+  }
   const val = parseFloat(String($("numInput").value).replace(",", "."));
   if (!isFinite(val)) return toast(tr("typeNumber"));
   numSent = val; sfx.answer(); vibrate(25);
@@ -1437,6 +1463,10 @@ function renderReveal(q, v, mine) {
     title = tr("answerIs", { a: `${fmtNum(q.a)} ${v.unit || ""}`.trim() });
     sub = esc(mine && mine.choice !== null ? tr("youSaid", { v: fmtNum(mine.choice), n: fmt(pts) }) : tr("noAnswer"));
     cls = pts >= 1000 ? "ok" : "";
+  } else if (q.kind === "word") {
+    title = tr("answerIs", { a: wordL(q.sw) });
+    sub = esc(mine && mine.choice !== null ? tr("youSaid", { v: mine.choice, n: fmt(pts) }) : tr("noAnswer"));
+    cls = pts > 0 ? "ok" : "";
   } else if (q.kind === "reflex") {
     const c = mine ? mine.choice : null;
     title = c === null ? tr("noAnswer") : c < 0 ? tr("tooEarly") : `${c} ms`;
@@ -1528,7 +1558,7 @@ function updateTimer() {
   $("secs").textContent = q.kind === "reflex" ? "⚡" : sec;
   const hurry = q.kind !== "reflex" && sec <= 5 && left > 0;
   ring.classList.toggle("hurry", hurry);
-  const waiting = (q.kind === "choice" || q.kind === "vote") ? myChoice === null : q.kind === "number" ? numSent === null : false;
+  const waiting = (q.kind === "choice" || q.kind === "vote") ? myChoice === null : (q.kind === "number" || q.src === "ana") ? numSent === null : false;
   if (sec !== lastSec) { lastSec = sec; if (hurry && waiting) sfx.hurry(); }
   if (left <= 0 && waiting) {
     $("answers").querySelectorAll("button").forEach(b => b.disabled = true);
@@ -1577,7 +1607,7 @@ function recapText(h) {
     case "flag": t = tr("flagSub"); ans = v.o[h.a]; break;
     case "memo": t = `${tr("memQ")} (${(h.seq || []).join(" ")})`; ans = v.o[h.a]; break;
     case "count": t = tr("countRecap", { e: h.e }); ans = fmtNum(h.a); break;
-    case "ana": ans = v.o[h.a]; break;
+    case "ana": ans = wordL(h.sw); break;
   }
   return { t, ans, v };
 }
@@ -1586,6 +1616,7 @@ function valLabel(h, r, v) {
   switch (h.kind) {
     case "choice": case "vote": return v.o[r.val];
     case "number": return `${fmtNum(r.val)} ${v.unit || ""}`.trim();
+    case "word": return r.val ? String(r.val) : tr("noAnswer");
     case "reflex": return r.val < 0 ? tr("tooEarly") : `${r.val} ms`;
     case "aov": return tr(r.val ? "aovDone" : "aovRefused");
     case "draw": return r.val === "drawer" ? tr("drawerLbl") : r.val ? tr("foundLbl") : tr("notFoundLbl");
